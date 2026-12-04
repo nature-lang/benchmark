@@ -75,12 +75,48 @@ Create 1 million coroutines for concurrent execution, testing coroutine creation
 
 ---
 
+## nax asm mode
+
+nax `.x` files can hold `asm` functions, written in nax's portable assembly. The results are still summed term by term, with no tables, memoization or closed forms.
+
+Measured on 2026-12-04 (fib) and 2026-12-05 (pi) on the same Mac mini VM, now Linux 7.0.14-orbstack.
+
+### Fibonacci, same algorithm
+
+[`fib/asm/`](./fib/asm/) runs one algorithm written line for line in every language, so the gap is the code each toolchain generates, not the algorithm.
+
+| Language | Version | Mean Time |
+|----------|---------|-----------|
+| nax asm | naxlang/nax#385 | 463.6 ms |
+| Rust | 1.100.1 | 534.9 ms |
+| C | gcc 13.3.0 -O3 | 589.5 ms |
+| Go | 1.27.4 | 880.7 ms |
+| nax | naxlang/nax#385 | 1106.3 ms |
+
+### Pi Calculation, against speed-comparison's SIMD programs
+
+[`pi/asm/`](./pi/asm/) runs against the SIMD programs of [niklas-heer/speed-comparison](https://github.com/niklas-heer/speed-comparison), 1e9 rounds each, built with that project's flags. The asm version is written once, with nax's 512 bit `f64x8`, and has an `.x` entry, so the process starts without nax's `.n` runtime.
+
+| Language | Version | Mean Time |
+|----------|---------|-----------|
+| nax asm | naxlang/nax#385 | 139.5 ms |
+| Rust (portable SIMD) | 1.100.1 | 222.2 ms |
+| Zig (SIMD) | 0.16.0 | 237.5 ms |
+| C (auto-vectorized) | gcc 13.3.0 | 339.3 ms |
+| Go | 1.27.4 | 1262.8 ms |
+
+On an Intel Core i5-10500 with AVX2 (`--cpu x86-64-v3`) all SIMD programs, nax asm included, take 447-448 ms: the CPU's one divider is busy from start to end in every one of them, see [`pi/asm/`](./pi/asm/).
+
+---
+
 ## Test Directories
 
 Each test directory contains source code for each language and detailed test results:
 
 - [`http_server/`](./http_server/) - HTTP server test
 - [`fib/`](./fib/) - Fibonacci recursion test
+- [`fib/asm/`](./fib/asm/) - Fibonacci in nax asm mode, with the same algorithm in nax, Go, Rust and C
 - [`pi/`](./pi/) - Pi calculation test  
+- [`pi/asm/`](./pi/asm/) - Pi in nax asm mode, against speed-comparison's SIMD programs
 - [`ffi/`](./ffi/) - FFI call test
 - [`coroutine/`](./coroutine/) - Coroutine test
