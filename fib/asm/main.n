@@ -1,5 +1,0 @@
-import "fib.x"
-
-fn main() {
-    println(fib.fib(45))
-}

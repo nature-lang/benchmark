@@ -1,42 +1,40 @@
-## fib(45) in nax asm mode
+# Fibonacci in portable Nax assembly
 
-`main.n` calls `fib` from `fib.x`, which is written in nax's asm mode. `same.n`, `same.go`, `same.rs` and `same.c` run the same algorithm line for line, so the gap below comes from the code each toolchain generates, not from the algorithm.
+[main.x](./main.x) contains the assembly routine and executable entry point.
+It uses Nax's generic saved registers for the accumulator and loop counters.
+The compiler assigns registers and generates calls for the target ABI.
 
-### Algorithm
+The C, Rust, Go and Nax implementations evaluate the same recurrence, with
+three levels expanded into nested loops. The final recursive call of each
+innermost loop has argument 2 or 3. The Nax assembly inlines the additions from
+those base cases. Every implementation prints `1134903170` for `fib(45)`.
 
-Every version still adds up fib(45) from the recursion, 1,134,903,170 units, without tables, memoization or a closed form. It uses a shape a compiler can reach from `fib(n - 1) + fib(n - 2)`, and gcc -O3 applies transformations of this kind to the plain recursion of `../main.n` by itself:
+## Build
 
-- for n >= 2, fib(n) = fib(n - 1) + fib(n - 3) + ... while the argument stays >= 2, then 1. The loop stops at 2, which adds fib(1) + fib(0), or at 1, which adds fib(1), and both are 1;
-- three levels of the recursion run in place as nested loops, so a call happens every fourth level.
+```sh
+nax build -o fib_asm main.x
+./fib_asm
 
-### What the asm version does that the others cannot
-
-- A calling convention of its own: the sum stays in x20 for the whole recursion and no call returns a value.
-- Two copies of the function, `fib_a` and `fib_b`, keep their loops in disjoint registers and call each other. A callee saves nothing on entry, so the calls that never call again, about 85% of them, touch no memory. A copy saves the other copy's registers and its own return address once, right before its innermost loop starts calling.
-- `#naked`: no prologue and no epilogue. `stp` and `ldp` with writeback come from two encoding macros, `PUSH2` and `POP2`.
-
-For comparison, gcc saves x19..x27, the frame pointer and the return address in a 96 byte frame on every call of `same.c`.
-
-`fib.x` uses arm64 registers and is declared under `#target arm64`.
-
-### Build
-
-```
-nax build -o fib_asm main.n
-nax build -o fib_nax same.n
-go build -o fib_go same.go
-rustc -C opt-level=3 same.rs -o fib_rs
 gcc -O3 -o fib_c same.c
+rustc -C opt-level=3 same.rs -o fib_rs
+go build -o fib_go same.go
 ```
 
-### Results
+Nax was verified on macOS arm64 and amd64, and on Linux arm64, amd64 and
+riscv64. The macOS amd64 build ran under Rosetta and the Linux riscv64 build
+ran under QEMU with a locally rebuilt target runtime.
 
-Mac mini M4 VM, Linux 7.0.14-orbstack aarch64, 2026-12-04, mean of 5 runs after 3 warmups.
+## Results
 
-| Version | Mean Time |
-|---------|-----------|
-| nax asm (naxlang/nax#385) | 463.6 ms |
-| Rust 1.100.1 | 534.9 ms |
-| C, gcc 13.3.0 -O3 | 589.5 ms |
-| Go 1.27.4 | 880.7 ms |
-| nax (naxlang/nax#385) | 1106.3 ms |
+Measured on 2026-12-05 on a Mac mini M4 running an OrbStack Linux arm64 VM.
+All executables ran on vCPU 0. Five timed runs per executable were interleaved
+after one warmup per executable. The earlier ARM64-specific Nax source was
+rebuilt with the same compiler for this comparison.
+
+| Implementation | Toolchain | Median (ms) | Min–max (ms) |
+|---|---|---:|---:|
+| Nax portable `asm` | `151e8c32` | 359.017 | 353.026–360.954 |
+| Earlier Nax ARM64-specific `asm` | `151e8c32` | 470.394 | 467.296–472.805 |
+| Rust | rustc 1.100.1, `-C opt-level=3` | 540.034 | 531.874–561.939 |
+| C | GCC 13.3.0, `-O3` | 590.105 | 583.655–595.703 |
+| Go | Go 1.26.1 | 823.941 | 819.988–825.982 |

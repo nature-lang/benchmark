@@ -79,33 +79,35 @@ Create 1 million coroutines for concurrent execution, testing coroutine creation
 
 nax `.x` files can hold `asm` functions, written in nax's portable assembly. The results are still summed term by term, with no tables, memoization or closed forms.
 
-Measured on 2026-12-04 (fib) and 2026-12-05 (pi) on the same Mac mini VM, now Linux 7.0.14-orbstack.
+Measured on 2026-12-05 on a Mac mini running an OrbStack Linux 7.0.14 VM.
 
 ### Fibonacci, same algorithm
 
-[`fib/asm/`](./fib/asm/) runs one algorithm written line for line in every language, so the gap is the code each toolchain generates, not the algorithm.
+The Nax benchmark uses a single `main.x` with portable assembly. All versions
+evaluate the same expanded Fibonacci recurrence. The results below are medians
+of five interleaved runs. [Fibonacci source and results](./fib/asm/)
+
+| Language | Version | Median Time |
+|----------|---------|-------------|
+| Nax portable `asm` | 151e8c32 | 359.0 ms |
+| Earlier Nax ARM64-specific `asm` | 151e8c32 | 470.4 ms |
+| Rust | 1.100.1 | 540.0 ms |
+| C | GCC 13.3.0 `-O3` | 590.1 ms |
+| Go | 1.26.1 | 823.9 ms |
+
+### Pi Calculation, same algorithm
+
+[`pi/asm/`](./pi/asm/) runs one algorithm in every language, each with its own vectors (Go has none), 1e9 rounds, and every version prints the same digits. The asm version is written once, with nax's 512 bit `f64x8`, and has an `.x` entry, so the process starts without nax's `.n` runtime.
 
 | Language | Version | Mean Time |
 |----------|---------|-----------|
-| nax asm | naxlang/nax#385 | 463.6 ms |
-| Rust | 1.100.1 | 534.9 ms |
-| C | gcc 13.3.0 -O3 | 589.5 ms |
-| Go | 1.27.4 | 880.7 ms |
-| nax | naxlang/nax#385 | 1106.3 ms |
+| nax asm | naxlang/nax#385 | 139.3 ms |
+| C (NEON intrinsics) | gcc 13.3.0 | 203.7 ms |
+| Rust (`std::simd`) | 1.100.1 | 216.1 ms |
+| Zig (`@Vector`) | 0.16.0 | 216.5 ms |
+| Go | 1.27.4 | 294.8 ms |
 
-### Pi Calculation, against speed-comparison's SIMD programs
-
-[`pi/asm/`](./pi/asm/) runs against the SIMD programs of [niklas-heer/speed-comparison](https://github.com/niklas-heer/speed-comparison), 1e9 rounds each, built with that project's flags. The asm version is written once, with nax's 512 bit `f64x8`, and has an `.x` entry, so the process starts without nax's `.n` runtime.
-
-| Language | Version | Mean Time |
-|----------|---------|-----------|
-| nax asm | naxlang/nax#385 | 139.5 ms |
-| Rust (portable SIMD) | 1.100.1 | 222.2 ms |
-| Zig (SIMD) | 0.16.0 | 237.5 ms |
-| C (auto-vectorized) | gcc 13.3.0 | 339.3 ms |
-| Go | 1.27.4 | 1262.8 ms |
-
-On an Intel Core i5-10500 with AVX2 (`--cpu x86-64-v3`) all SIMD programs, nax asm included, take 447-448 ms: the CPU's one divider is busy from start to end in every one of them, see [`pi/asm/`](./pi/asm/).
+On an Intel Core i5-10500 with AVX2 (`--cpu x86-64-v3`) nax asm and speed-comparison's SIMD programs all take 447-448 ms: the CPU's one divider is busy from start to end in every one of them, see [`pi/asm/`](./pi/asm/).
 
 ---
 
@@ -117,6 +119,7 @@ Each test directory contains source code for each language and detailed test res
 - [`fib/`](./fib/) - Fibonacci recursion test
 - [`fib/asm/`](./fib/asm/) - Fibonacci in nax asm mode, with the same algorithm in nax, Go, Rust and C
 - [`pi/`](./pi/) - Pi calculation test  
-- [`pi/asm/`](./pi/asm/) - Pi in nax asm mode, against speed-comparison's SIMD programs
+- [`pi/asm/`](./pi/asm/) - Pi in nax asm mode, with the same algorithm in C, Rust, Zig and Go
+- [`binarytrees_arena/`](./binarytrees_arena/) - LangArena's arena-based binary trees in Nax `.x`, Rust, C and Go
 - [`ffi/`](./ffi/) - FFI call test
 - [`coroutine/`](./coroutine/) - Coroutine test

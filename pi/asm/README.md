@@ -1,6 +1,6 @@
 ## π with 1 billion rounds in nax asm mode
 
-`main.x` calls `leibniz8` from `pi.x`, which is written in nax's asm mode. It runs against the SIMD programs of [niklas-heer/speed-comparison](https://github.com/niklas-heer/speed-comparison) at commit `eafa78c`, built with the flags of its `pipeline/languages.py`. Like their C, Rust and Zig, it sums the terms i = 2 .. rounds + 1.
+`main.x` calls `leibniz8` from `pi.x`, which is written in nax's asm mode. `same.c`, `same.rs`, `same.zig` and `same.go` run the same algorithm with each language's own vectors (Go has none), and every one of them prints the same digits, so the gap is the code each toolchain generates. The SIMD programs of [niklas-heer/speed-comparison](https://github.com/niklas-heer/speed-comparison) at commit `eafa78c` run as well, built with the flags of its `pipeline/languages.py`. Like their C, Rust and Zig, every version sums the terms i = 2 .. rounds + 1.
 
 ### Algorithm
 
@@ -22,6 +22,15 @@ nax build -o pi_asm main.x                    # arm64
 nax build --cpu x86-64-v3 -o pi_asm main.x    # amd64 with AVX2
 ```
 
+The same algorithm, with the optimization flags of speed-comparison but strict float math, so the digits stay those of every other version:
+
+```
+gcc -O3 -s -flto -march=native -mtune=native -fomit-frame-pointer -o pi_c same.c    # NEON intrinsics, arm64
+RUSTC_BOOTSTRAP=1 rustc -C debuginfo=0 -C opt-level=3 -C target-cpu=native -C lto=fat -C codegen-units=1 -C panic=abort same.rs -o pi_rs
+zig build-exe -OReleaseFast same.zig -fno-stack-check -femit-bin=pi_zig
+go build -ldflags='-s -w' -o pi_go same.go
+```
+
 speed-comparison's programs, from its `src/`:
 
 ```
@@ -38,17 +47,28 @@ Its Rust SIMD program `leibniz_simd.rs` uses x86 AVX-512, so the portable `std::
 
 2026-12-05. Every program runs once per round in turn, 20 rounds after 2 warmup rounds, mean wall time. The exact sum of the terms is 3.14159265458979323...
 
-Mac mini M4 VM, Linux 7.0.14-orbstack aarch64:
+Mac mini M4 VM, Linux 7.0.14-orbstack aarch64, the same algorithm:
 
 | Version | Mean Time | Output |
 |---------|-----------|--------|
-| nax asm (naxlang/nax#385) | 139.5 ms | 3.1415926545897492 |
+| nax asm (naxlang/nax#385) | 139.3 ms | 3.1415926545897492 |
+| C, gcc 13.3.0, NEON intrinsics | 203.7 ms | 3.1415926545897492 |
+| Rust 1.100.1, `std::simd::f64x8` | 216.1 ms | 3.1415926545897492 |
+| Zig 0.16.0, `@Vector(8, f64)` | 216.5 ms | 3.1415926545897492 |
+| Go 1.27.4, no SIMD | 294.8 ms | 3.1415926545897492 |
+
+Rust and Zig compile the loop to the same 8 `fdiv` and 16 additions per round as the asm version, but interleave the divisions with the additions; the asm version issues the 8 divisions back to back. Written with the divisions interleaved, the asm version takes 167 ms. With speed-comparison's `-fassociative-math`, gcc reorders the sums of `same.c`: 196.0 ms, printing 3.1415926546944393.
+
+Mac mini M4 VM, speed-comparison's SIMD programs:
+
+| Version | Mean Time | Output |
+|---------|-----------|--------|
 | Rust 1.100.1, portable SIMD | 222.2 ms | 3.1415926545942390 |
 | Zig 0.16.0, SIMD | 237.5 ms | 3.1415926545956020 |
 | C, gcc 13.3.0, auto-vectorized | 339.3 ms | 3.1415926545870398 |
 | Go 1.27.4 | 1262.8 ms | 3.1415926525880504 |
 
-Intel Core i5-10500 (AVX2), Linux 7.2.5:
+Intel Core i5-10500 (AVX2), Linux 7.2.5, speed-comparison's SIMD programs:
 
 | Version | Mean Time | Output |
 |---------|-----------|--------|
