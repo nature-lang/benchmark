@@ -38,8 +38,8 @@ asm build_subtree(ptr<node_t> nodes, i32 capacity, i32 item, i32 depth, i32 inde
     BEQ child_depth, 0, inline_leaves
 
     i32 left = ADD index, 1
-    i32 right = CALL build_subtree(nodes, capacity, left_item, child_depth, left)
-    i32 after_right = CALL build_subtree(nodes, capacity, right_item, child_depth, right)
+    i32 right = build_subtree(nodes, capacity, left_item, child_depth, left)
+    i32 after_right = build_subtree(nodes, capacity, right_item, child_depth, right)
     [node + left_offset] = ST left
     [node + right_offset] = ST right
     RET after_right
@@ -70,13 +70,13 @@ leaf:
     RET after_leaf
 
 invalid_index:
-    CALL libc.abort()
+    libc.abort()
     RET 0
 }
 
 asm build_tree(ptr<node_t> nodes, ptr<i32> used, i32 capacity, i32 item, i32 depth):i32 {
     i32 root = LD [used]
-    i32 next_index = CALL build_subtree(nodes, capacity, item, depth, root)
+    i32 next_index = build_subtree(nodes, capacity, item, depth, root)
     [used] = ST next_index
     RET root
 }
@@ -110,12 +110,12 @@ visit:
     total = ADD total, child_item
     BLT child_left, 0, visit_child_right
 
-    u32 child_left_sum = CALL tree_sum(nodes, capacity, child_left)
+    u32 child_left_sum = tree_sum(nodes, capacity, child_left)
     total = ADD total, child_left_sum
 
 visit_child_right:
     BLT child_right, 0, visit_right
-    u32 child_right_sum = CALL tree_sum(nodes, capacity, child_right)
+    u32 child_right_sum = tree_sum(nodes, capacity, child_right)
     total = ADD total, child_right_sum
 
 visit_right:
@@ -124,7 +124,7 @@ visit_right:
     JMP visit
 
 invalid_index:
-    CALL libc.abort()
+    libc.abort()
     RET 0
 done:
     RET total

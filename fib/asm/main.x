@@ -16,7 +16,7 @@ loop_c:
     BLE S4, 4, inline_tail
 loop_d:
     i64 next = SUB S4, 1
-    i64 part = CALL fib_add(next)
+    i64 part = fib_add(next)
     S0 = ADD S0, part
     S4 = SUB S4, 2
     BGT S4, 4, loop_d
