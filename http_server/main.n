@@ -3,7 +3,7 @@ import http
 fn main() {
     var app = http.server()
   
-    app.get('/', fn(http.request_t req, ptr<http.response_t> res):void! {  
+    app.get('/', fn(http.request_t req, ref<http.response_t> res):void! {  
         res.send('hello world')  
     })  
   
