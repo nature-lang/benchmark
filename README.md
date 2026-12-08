@@ -83,17 +83,15 @@ Measured on 2026-12-05 on a Mac mini running an OrbStack Linux 7.0.14 VM.
 
 ### Fibonacci, same algorithm
 
-The Nax benchmark uses a single `main.x` with portable assembly. All versions
-evaluate the same expanded Fibonacci recurrence. The results below are medians
-of five interleaved runs. [Fibonacci source and results](./fib/asm/)
+[`fib/asm/`](./fib/asm/) runs one algorithm line for line in every language: `fib(n)` is `fib(n - 1) + fib(n - 3) + ...` while the argument stays at least 2, plus 1, with four levels as nested loops and a call for every term of the innermost loop. The Nax asm version is one source for every target, with no abi between the calls: the sum stays in a register for the whole recursion and no call returns a value. Measured on 2026-12-07 on the same VM, the results below are medians of eleven interleaved runs.
 
 | Language | Version | Median Time |
 |----------|---------|-------------|
-| Nax portable `asm` | 151e8c32 | 359.0 ms |
-| Earlier Nax ARM64-specific `asm` | 151e8c32 | 470.4 ms |
-| Rust | 1.100.1 | 540.0 ms |
-| C | GCC 13.3.0 `-O3` | 590.1 ms |
-| Go | 1.26.1 | 823.9 ms |
+| Nax `asm` | 156c2047 | 482.1 ms |
+| Rust | 1.100.1 | 538.8 ms |
+| C | clang 19.1.7 `-O3` | 551.8 ms |
+| Go | 1.26.1 | 824.6 ms |
+| Nax `.n` | 156c2047 | 1111.2 ms |
 
 ### Pi Calculation, same algorithm
 
